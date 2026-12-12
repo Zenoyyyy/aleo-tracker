@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0b0d" media="(prefers-color-scheme: dark)">
+<title>ALEO Wallet Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230052ff'/%3E%3Cpath d='M16 46 32 14l16 32h-7l-9-19-9 19z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#ffffff; --card:#f5f7fa; --ink:#0a0b0d; --ink2:#5b616e; --ink3:#8a919e; --line:#e3e6eb;
+  --up:#05b169; --down:#cf202f; --amber:#e08a00; --blue:#0052ff; --track:#e3e6eb;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0a0b0d; --card:#15171b; --ink:#f4f6f8; --ink2:#a3a9b4; --ink3:#70767f; --line:#262a31;
+    --up:#2ed47a; --down:#ff5a67; --amber:#ffb020; --blue:#5b8dff; --track:#262a31; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;margin:4px 0 14px}
+.logo{width:32px;height:32px;border-radius:9px;background:var(--blue);display:grid;place-items:center;flex:none}
+.logo svg{width:18px;height:18px}
+h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{font-size:12.5px;color:var(--ink2)}
+.num{font-variant-numeric:tabular-nums}
+.hero .lbl{font-size:13px;color:var(--ink2);margin-bottom:2px}
+.hero .big{font-size:clamp(34px,9vw,48px);font-weight:600;letter-spacing:-.025em;line-height:1.1}
+.hero .chg{font-size:15px;font-weight:600;margin-top:4px;min-height:22px}
+.hero .when{font-size:12.5px;color:var(--ink2);margin-top:2px;min-height:18px}
+.up{color:var(--up)} .down{color:var(--down)}
+.chartbox{position:relative;margin:14px -4px 6px}
+svg#chart{display:block;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.ranges{display:flex;gap:6px}
+.ranges button{appearance:none;border:0;background:transparent;color:var(--ink2);font:600 13px/1 inherit;font-family:inherit;padding:9px 14px;border-radius:999px;cursor:pointer;min-width:44px}
+.ranges button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);cursor:pointer;user-select:none;padding:6px 2px}
+.toggle input{position:absolute;opacity:0;pointer-events:none}
+.sw{width:36px;height:22px;border-radius:999px;background:var(--track);position:relative;transition:background .15s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.toggle input:checked + .sw{background:var(--amber)}
+.toggle input:checked + .sw::after{transform:translateX(14px)}
+.toggle input:focus-visible + .sw{outline:2px solid var(--blue);outline-offset:2px}
+.dash{display:inline-block;width:18px;border-top:2px dashed var(--amber);vertical-align:middle}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin-bottom:22px}
+.readout div{background:var(--card);padding:10px 12px}
+.readout .k{font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.readout .v{font-size:15px;font-weight:600;margin-top:2px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card .k{font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+.card .v{font-size:22px;font-weight:600;letter-spacing:-.015em}
+.card .s{font-size:12.5px;color:var(--ink2);margin-top:3px}
+.goal{margin-top:12px}
+.goal .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:5px}
+.goal .row b{font-weight:600}
+.goal .row span{color:var(--ink2)}
+.bar{height:8px;border-radius:999px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+.bar i.done{background:var(--up)}
+footer{margin-top:22px;font-size:12px;color:var(--ink3);text-align:center;line-height:1.5}
+#err{display:none;background:var(--card);border-radius:14px;padding:18px;color:var(--ink2);text-align:center;margin-top:20px}
+@media (max-width:420px){ .readout .v{font-size:14px} .card .v{font-size:20px} }
+@media (max-width:520px){ .readout{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M16 46 32 14l16 32h-7l-9-19-9 19z" fill="#fff"/></svg></div>
+    <div><h1>ALEO Wallet Tracker</h1><div class="sub">Staked ALEO · value in USD</div></div>
+  </header>
+
+  <main id="main" aria-live="polite">
+    <section class="hero">
+      <div class="lbl" id="lbl">Wallet value</div>
+      <div class="big num" id="big">&nbsp;</div>
+      <div class="chg num" id="chg">&nbsp;</div>
+      <div class="when" id="when">Loading…</div>
+    </section>
+
+    <div class="chartbox"><svg id="chart" role="img" aria-label="Wallet value chart. Touch and drag or hover to scrub."></svg></div>
+
+    <div class="controls">
+      <div class="ranges" id="ranges" role="group" aria-label="Time range">
+        <button data-r="1W" aria-pressed="false">1W</button>
+        <button data-r="1M" aria-pressed="true">1M</button>
+        <button data-r="3M" aria-pressed="false">3M</button>
+        <button data-r="ALL" aria-pressed="false">ALL</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="costToggle" checked><span class="sw"></span><span><span class="dash"></span> Est. cost (FIFO)</span></label>
+    </div>
+
+    <div class="readout num" id="readout">
+      <div><div class="k">Wallet value</div><div class="v" id="r-val">—</div></div>
+      <div><div class="k">Est. cost (FIFO)</div><div class="v" id="r-cost">—</div></div>
+      <div><div class="k">Avg cost</div><div class="v" id="r-avg">—</div></div>
+      <div><div class="k">Unrealized P&amp;L</div><div class="v" id="r-pnl">—</div></div>
+      <div><div class="k">ALEO balance</div><div class="v" id="r-bal">—</div></div>
+      <div><div class="k">ALEO price</div><div class="v" id="r-px">—</div></div>
+    </div>
+
+    <section class="cards">
+      <div class="card"><div class="k">Balance</div><div class="v num" id="c-bal">—</div><div class="s num" id="c-bal-s"></div></div>
+      <div class="card"><div class="k">Live APR</div><div class="v num" id="c-apr">—</div><div class="s">Staking APR · changes often</div></div>
+      <div class="card wide"><div class="k">Distance to goals</div><div id="goals"></div></div>
+      <div class="card"><div class="k">Est. cost (FIFO)</div><div class="v num" id="c-cost">—</div><div class="s">Remaining cost of ALEO held</div></div>
+      <div class="card"><div class="k">Avg cost</div><div class="v num" id="c-avg">—</div><div class="s">per ALEO</div></div>
+      <div class="card wide"><div class="k">Unrealized P&amp;L</div><div class="v num" id="c-pnl">—</div><div class="s num" id="c-pnl-s"></div></div>
+    </section>
+  </main>
+
+  <div id="err">Couldn't load the latest data. Please refresh in a minute.</div>
+
+  <footer>Updated automatically · Central Time · For tracking &amp; entertainment only, not financial advice.<br><span id="foot-asof"></span></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TZ = "America/Chicago";
+  var NS = "http://www.w3.org/2000/svg";
+  var $ = function (id) { return document.getElementById(id); };
+  var D = null, range = "1M", showCost = true, pts = [], geo = null, hoverIdx = null;
+  var RANGES = { "1W": { days: 7, name: "Past week" }, "1M": { days: 30, name: "Past month" }, "3M": { days: 90, name: "Past 3 months" }, "ALL": { days: null, name: "All time" } };
+
+  function nf(v, d) { return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function usd(v, d) { if (d == null) d = 2; return (v < 0 ? "-$" : "$") + nf(Math.abs(v), d); }
+  function susd(v, d) { if (d == null) d = 2; return (v < 0 ? "-$" : "+$") + nf(Math.abs(v), d); }
+  function spct(v) { return (v < 0 ? "-" : "+") + nf(Math.abs(v), 2) + "%"; }
+  function price(v) { return "$" + (v < 0.1 ? v.toFixed(4) : v.toFixed(3)); }
+  var fFull = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  var fDay = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" });
+  var fMon = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", year: "2-digit" });
+  function tFull(ts) { return fFull.format(new Date(ts * 1000)) + " CT"; }
+  function el(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function getPts() {
+    var s = (range === "1W" || range === "1M") ? D.series.H : range === "3M" ? D.series.Q : D.series.D;
+    var days = RANGES[range].days, end = s[s.length - 1][0];
+    var out = days ? s.filter(function (p) { return p[0] >= end - days * 86400; }) : s.slice();
+    return out.length >= 2 ? out : s.slice(-2);
+  }
+  function derive(p) {
+    var value = p[1] * p[2], cost = p[3];
+    return { ts: p[0], px: p[1], bal: p[2], cost: cost, value: value, avg: p[2] > 0 ? cost / p[2] : null,
+             pnl: value - cost, pnlPct: cost > 0 ? (value - cost) / cost * 100 : null };
+  }
+
+  function render() {
+    pts = getPts();
+    var svg = $("chart");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = Math.max(svg.clientWidth || svg.parentNode.clientWidth || 320, 200);
+    var H = W < 520 ? 250 : 300;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+    var m = { l: 6, r: 6, t: 26, b: 26 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    var first = pts[0], last = pts[pts.length - 1];
+    var vals = pts.map(function (p) { return p[1] * p[2]; });
+    var costs = pts.map(function (p) { return p[3]; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var iMin = vals.indexOf(lo), iMax = vals.indexOf(hi);
+    if (showCost) { lo = Math.min(lo, Math.min.apply(null, costs)); hi = Math.max(hi, Math.max.apply(null, costs)); }
+    var pad = Math.max((hi - lo) * 0.12, hi * 0.002);
+    var yLo = lo - pad, yHi = hi + pad, t0 = first[0], span = Math.max(last[0] - t0, 1);
+    var xOf = function (t) { return m.l + (t - t0) / span * pw; };
+    var yOf = function (v) { return m.t + ph - (v - yLo) / (yHi - yLo) * ph; };
+    var up = vals[vals.length - 1] >= vals[0];
+    var col = up ? css("--up") : css("--down");
+
+    var defs = el("defs", {}), g = el("linearGradient", { id: "fillg", x1: 0, y1: 0, x2: 0, y2: 1 });
+    g.appendChild(el("stop", { offset: "0%", "stop-color": col, "stop-opacity": 0.22 }));
+    g.appendChild(el("stop", { offset: "100%", "stop-color": col, "stop-opacity": 0 }));
+    defs.appendChild(g); svg.appendChild(defs);
+
+    var line = "", i;
+    for (i = 0; i < pts.length; i++) line += (i ? "L" : "M") + xOf(pts[i][0]).toFixed(1) + "," + yOf(vals[i]).toFixed(1);
+    var base = m.t + ph;
+    svg.appendChild(el("path", { d: line + "L" + xOf(last[0]).toFixed(1) + "," + base + "L" + xOf(first[0]).toFixed(1) + "," + base + "Z", fill: "url(#fillg)" }));
+
+    if (showCost) {
+      var cp = "";
+      for (i = 0; i < pts.length; i++) {
+        var x = xOf(pts[i][0]).toFixed(1), y = yOf(costs[i]).toFixed(1);
+        cp += i === 0 ? "M" + x + "," + y : "L" + x + "," + yOf(costs[i - 1]).toFixed(1) + "L" + x + "," + y;
+      }
+      svg.appendChild(el("path", { d: cp, fill: "none", stroke: css("--amber"), "stroke-width": 1.8, "stroke-dasharray": "6 5", "stroke-linejoin": "round" }));
+    }
+    svg.appendChild(el("path", { d: line, fill: "none", stroke: col, "stroke-width": 2.2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+    function label(i2, v, below) {
+      var x = xOf(pts[i2][0]), y = yOf(v), anchor = x < 60 ? "start" : x > W - 60 ? "end" : "middle";
+      var tx = el("text", { x: Math.min(Math.max(x, 4), W - 4), y: below ? y + 16 : y - 8, "text-anchor": anchor, fill: css("--ink2"), "font-size": 11, "font-family": "inherit" });
+      tx.textContent = usd(v, 0);
+      svg.appendChild(tx);
+    }
+    if (iMax !== iMin) { label(iMax, vals[iMax], false); label(iMin, vals[iMin], true); }
+
+    var ticks = [0, 0.5, 1];
+    ticks.forEach(function (f, k) {
+      var ts = t0 + span * f, f2 = range === "ALL" ? fMon : fDay;
+      var tx = el("text", { x: k === 0 ? m.l : k === 2 ? W - m.r : m.l + pw / 2, y: H - 6, "text-anchor": k === 0 ? "start" : k === 2 ? "end" : "middle", fill: css("--ink3"), "font-size": 11, "font-family": "inherit" });
+      tx.textContent = f2.format(new Date(ts * 1000));
+      svg.appendChild(tx);
+    });
+
+    var cross = el("line", { id: "xh", y1: m.t - 6, y2: m.t + ph, stroke: css("--ink3"), "stroke-width": 1, visibility: "hidden" });
+    var dot = el("circle", { id: "dot", r: 5, fill: col, stroke: css("--bg"), "stroke-width": 2, visibility: "hidden" });
+    var endDot = el("circle", { cx: xOf(last[0]), cy: yOf(vals[vals.length - 1]), r: 4, fill: col });
+    svg.appendChild(endDot); svg.appendChild(cross); svg.appendChild(dot);
+    geo = { m: m, pw: pw, t0: t0, span: span, xOf: xOf, yOf: yOf, vals: vals, col: col, W: W, endDot: endDot };
+    show(null);
+  }
+
+  function show(idx) {
+    hoverIdx = idx;
+    var i = idx == null ? pts.length - 1 : idx, s = derive(pts[i]), f = derive(pts[0]);
+    var diff = s.value - f.value, pct = f.value > 0 ? diff / f.value * 100 : 0, c = diff >= 0 ? "up" : "down";
+    $("lbl").textContent = "Wallet value";
+    $("big").textContent = usd(s.value);
+    $("chg").className = "chg num " + c;
+    $("chg").textContent = (diff >= 0 ? "▲ " : "▼ ") + susd(diff) + " (" + spct(pct) + ") " + RANGES[range].name;
+    $("when").textContent = idx == null ? "As of " + tFull(D.as_of_ts) : tFull(s.ts);
+    $("r-val").textContent = usd(s.value);
+    $("r-cost").textContent = usd(s.cost);
+    $("r-avg").textContent = s.avg == null ? "—" : "$" + s.avg.toFixed(4);
+    var rp = $("r-pnl");
+    rp.textContent = s.cost > 0 ? susd(s.pnl) + " (" + spct(s.pnlPct) + ")" : "—";
+    rp.className = "v " + (s.pnl >= 0 ? "up" : "down");
+    $("r-bal").textContent = nf(s.bal, 2);
+    $("r-px").textContent = "$" + s.px.toFixed(s.px < 0.1 ? 5 : 3);
+    var xh = $("xh"), dot = $("dot");
+    if (!xh || !geo) return;
+    if (idx == null) { xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); geo.endDot.setAttribute("visibility", "visible"); return; }
+    var x = geo.xOf(pts[i][0]);
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", x); dot.setAttribute("cy", geo.yOf(geo.vals[i])); dot.setAttribute("visibility", "visible");
+    geo.endDot.setAttribute("visibility", "hidden");
+  }
+
+  function idxFromEvent(e) {
+    var r = $("chart").getBoundingClientRect(), x = (e.clientX - r.left) / r.width * geo.W;
+    var t = geo.t0 + (Math.min(Math.max(x, geo.m.l), geo.m.l + geo.pw) - geo.m.l) / geo.pw * geo.span;
+    var a = 0, b = pts.length - 1;
+    while (b - a > 1) { var mid = (a + b) >> 1; if (pts[mid][0] <= t) a = mid; else b = mid; }
+    return Math.abs(pts[a][0] - t) <= Math.abs(pts[b][0] - t) ? a : b;
+  }
+
+  function cards() {
+    $("c-bal").innerHTML = ""; $("c-bal").appendChild(document.createTextNode(nf(D.balance, 2) + " ")); var u = document.createElement("span"); u.style.cssText = "font-size:14px;font-weight:600;color:var(--ink2)"; u.textContent = "ALEO"; $("c-bal").appendChild(u);
+    $("c-bal-s").textContent = "≈ " + usd(D.value) + " at " + price(D.price);
+    $("c-apr").textContent = D.apr == null ? "—" : nf(D.apr, 2) + "%";
+    $("c-cost").textContent = usd(D.cost_fifo);
+    $("c-avg").textContent = D.avg_cost == null ? "—" : "$" + D.avg_cost.toFixed(4);
+    var p = $("c-pnl");
+    p.textContent = susd(D.pnl);
+    p.className = "v num " + (D.pnl >= 0 ? "up" : "down");
+    $("c-pnl-s").textContent = (D.pnl_pct == null ? "" : spct(D.pnl_pct) + " vs. est. cost · ") + "value " + usd(D.value) + " vs. cost " + usd(D.cost_fifo);
+    var box = $("goals"); box.textContent = "";
+    D.goals.forEach(function (g) {
+      var pc = Math.min(D.balance / g * 100, 100), done = D.balance >= g;
+      var row = document.createElement("div"); row.className = "goal";
+      var head = document.createElement("div"); head.className = "row";
+      var b = document.createElement("b"); b.textContent = nf(g / 1000, 0) + "k ALEO";
+      if (g >= 1000000) b.textContent = "1M ALEO";
+      var sp = document.createElement("span"); sp.className = "num";
+      sp.textContent = done ? "Reached 🎉" : nf(g - D.balance, 2) + " to go · " + nf(pc, pc >= 99 ? 2 : 1) + "%";
+      head.appendChild(b); head.appendChild(sp);
+      var bar = document.createElement("div"); bar.className = "bar"; bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-valuenow", pc.toFixed(1)); bar.setAttribute("aria-valuemin", 0); bar.setAttribute("aria-valuemax", 100);
+      var fill = document.createElement("i"); fill.style.width = pc.toFixed(2) + "%"; if (done) fill.className = "done";
+      bar.appendChild(fill); row.appendChild(head); row.appendChild(bar); box.appendChild(row);
+    });
+    $("foot-asof").textContent = "Data as of " + tFull(D.as_of_ts) + " · price: " + D.price_source;
+  }
+
+  function bind() {
+    var svg = $("chart");
+    svg.addEventListener("pointermove", function (e) { if (geo) show(idxFromEvent(e)); });
+    svg.addEventListener("pointerdown", function (e) { if (geo) show(idxFromEvent(e)); });
+    ["pointerleave", "pointercancel"].forEach(function (n) { svg.addEventListener(n, function () { show(null); }); });
+    svg.addEventListener("pointerup", function (e) { if (e.pointerType !== "mouse") show(null); });
+    svg.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    $("ranges").addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      range = b.getAttribute("data-r");
+      Array.prototype.forEach.call($("ranges").children, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      render();
+    });
+    $("costToggle").addEventListener("change", function (e) { showCost = e.target.checked; render(); });
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (D) render(); }, 120); });
+    if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (D) render(); }); } catch (e) {} }
+  }
+
+  function load() {
+    fetch("data.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) { D = j; cards(); render(); })
+      .catch(function () { $("main").style.display = "none"; $("err").style.display = "block"; });
+  }
+  bind(); load();
+})();
+</script>
+</body>
+</html>
