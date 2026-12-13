@@ -54,6 +54,15 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) aleo-wallet-tracker/1.0", "
 
 ADDR_RE = re.compile(r"aleo1[0-9a-z]{20,}")
 GOALS = [150000, 500000, 1000000]
+PROJECTIONS_JSON = Path(os.environ.get("ALEO_PROJECTIONS", "/workspace/aleo-price-lab/projections.json"))
+DCA_USD_PER_DAY = 5.50                      # recurring daily buy (7:10 PM CT)
+FORECAST_APR = {"bear": 0.10, "base": 0.15, "bull": 0.20}   # assumed staking APR per scenario
+FORECAST_FALLBACK = {                       # Aleo Price Lab 1-year scenarios (report 2026-11-30), used if projections.json is missing
+    "bear": {"target": 0.0175, "prob": 0.30, "lo": 0.010, "hi": 0.025},
+    "base": {"target": 0.0625, "prob": 0.45, "lo": 0.035, "hi": 0.090},
+    "bull": {"target": 0.1900, "prob": 0.25, "lo": 0.100, "hi": 0.280},
+}
+SLIDER_MIN, SLIDER_MAX = 0.005, 0.25
 DEPOSIT_THRESHOLD_ALEO = 1.0  # zkALEO only changes on deposits/withdrawals; rewards move the rate instead
 
 
@@ -295,6 +304,88 @@ def build_data(candles: dict, hist: dict, now_ts: int, price: float, apr: float 
         "pnl_pct": round(pnl / cost * 100, 2) if cost else None,
         "goals": GOALS,
         "series": make_series(candles, hist, now_ts, price),
+        "forecast_12m": build_forecast(price, total, cost, now_ts),
+    }
+
+
+# --------------------------------------------------------------------- 12-month outlook
+def load_scenarios() -> tuple[dict, str]:
+    """1-year Bear/Base/Bull targets + rough probabilities from Aleo Price Lab's tracked projections."""
+    try:
+        d = json.loads(PROJECTIONS_JSON.read_text())
+        h = d["horizons"]["1y"]
+        out = {}
+        for k in ("bear", "base", "bull"):
+            lo, hi = h[k + "_price_range"]
+            out[k] = {"target": float(h[k + "_midpoint"]), "prob": float(h["probabilities"][k]), "lo": float(lo), "hi": float(hi)}
+        return out, str(d.get("report_id", "aleo-price-lab"))
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! projections.json unavailable ({e}); using built-in 1-year scenarios", file=sys.stderr)
+        return FORECAST_FALLBACK, "aleo-projection-2026-11-30"
+
+
+def simulate_12m(price0: float, stack0: float, cost0: float, target: float, apr: float, now_ts: int) -> list[list[float]]:
+    """Daily simulation, sampled at 13 monthly points [unix s, price, stack, value, cost].
+
+    Price walks log-linearly from today's price to the scenario target at day 365. Each day the stack compounds
+    (1 + apr/365) and then the recurring buy adds DCA_USD_PER_DAY / that day's price in ALEO (cost basis grows by the buy).
+    Staking rewards carry zero cost basis."""
+    days = 365
+    g = (target / price0) ** (1.0 / days)
+    marks = {round(days * m / 12): m for m in range(13)}
+    stack, cost = stack0, cost0
+    pts = [[now_ts, round(price0, 6), round(stack, 2), round(stack * price0, 2), round(cost, 2)]]
+    for d in range(1, days + 1):
+        p = price0 * g ** d
+        stack *= 1 + apr / 365
+        stack += DCA_USD_PER_DAY / p
+        cost += DCA_USD_PER_DAY
+        if d in marks:
+            pts.append([now_ts + d * 86400, round(p, 6), round(stack, 2), round(stack * p, 2), round(cost, 2)])
+    return pts
+
+
+def build_forecast(price: float, stack: float, cost: float, now_ts: int) -> dict:
+    scen, report = load_scenarios()
+    names = {"bear": "Bear", "base": "Base", "bull": "Bull"}
+    out = {}
+    for k in ("bear", "base", "bull"):
+        sc = scen[k]
+        path = simulate_12m(price, stack, cost, sc["target"], FORECAST_APR[k], now_ts)
+        end = path[-1]
+        pnl = end[3] - end[4]
+        out[k] = {
+            "label": names[k],
+            "target_price": sc["target"],
+            "price_range": [sc["lo"], sc["hi"]],
+            "probability": sc["prob"],
+            "apr": FORECAST_APR[k],
+            "stack_12m": end[2],
+            "value_12m": end[3],
+            "cost_12m": end[4],
+            "pnl_12m": round(pnl, 2),
+            "pnl_pct_12m": round(pnl / end[4] * 100, 2) if end[4] else None,
+            "price_multiple": round(sc["target"] / price, 2),
+            "path": path,
+        }
+    return {
+        "title": "12-Month Wallet Outlook (Speculative)",
+        "disclaimer": "Speculative entertainment, not financial advice. Scenario targets are constructed views, not forecasts.",
+        "source": "Aleo Price Lab 1-year scenarios (" + report + ")",
+        "model": {
+            "dca_usd_per_day": DCA_USD_PER_DAY,
+            "dca_usd_12m": round(DCA_USD_PER_DAY * 365, 2),
+            "days": 365,
+            "apr": FORECAST_APR,
+            "slider_min": SLIDER_MIN,
+            "slider_max": SLIDER_MAX,
+            "slider_apr": FORECAST_APR["base"],
+            "assumptions": ("Starts from today's live balance, Coinbase price and FIFO Est. cost. Price moves smoothly to each scenario's "
+                            "12-month target; staking compounds daily at 10% / 15% / 20% APR (Bear / Base / Bull) and the "
+                            "recurring daily buy adds ALEO at that day's price. Rewards carry no cost basis."),
+        },
+        "start": {"ts": now_ts, "price": round(price, 6), "stack": round(stack, 2), "value": round(stack * price, 2), "cost": round(cost, 2)},
+        "scenarios": out,
     }
 
 
@@ -392,6 +483,9 @@ def main() -> int:
 
     print(f"  wrote data.json ({DATA_JSON.stat().st_size / 1024:.0f} KB): {data['balance']:,.2f} ALEO, "
           f"value {data['value']:,.2f} USD, FIFO cost {data['cost_fifo']:,.2f} USD, P&L {data['pnl']:,.2f} USD")
+    fc = data["forecast_12m"]["scenarios"]
+    print("  12-month outlook (speculative): " + "; ".join(
+        f"{v['label']} {v['value_12m']:,.0f} USD / {v['stack_12m']:,.0f} ALEO @ {v['target_price']}" for v in fc.values()))
     if args.push:
         push_to_github(data["as_of_label"])
     return 0

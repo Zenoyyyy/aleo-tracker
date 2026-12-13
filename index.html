@@ -69,6 +69,55 @@ footer{margin-top:22px;font-size:12px;color:var(--ink3);text-align:center;line-h
 #err{display:none;background:var(--card);border-radius:14px;padding:18px;color:var(--ink2);text-align:center;margin-top:20px}
 @media (max-width:420px){ .readout .v{font-size:14px} .card .v{font-size:20px} }
 @media (max-width:520px){ .readout{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+/* ---- 12-month outlook ---- */
+:root{--bear:#e5484d}
+@media (prefers-color-scheme: dark){:root{--bear:#ff6b70}}
+.outlook{margin-top:26px}
+.oh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.oh h2{font-size:19px;font-weight:600;margin:0;letter-spacing:-.015em}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.01em;color:var(--amber);background:rgba(224,138,0,.14);border:1px solid rgba(224,138,0,.45);border-radius:999px;padding:5px 11px;white-space:nowrap}
+.osub{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ohead{margin-top:14px;min-height:46px}
+.ohead .t{font-size:13px;color:var(--ink2)}
+.ohead .vals{display:flex;gap:14px;flex-wrap:wrap;margin-top:3px;font-weight:600;font-size:15px}
+.ohead .vals span{white-space:nowrap}
+.dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+svg#ochart{display:block;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.ochartbox{margin:6px -4px 4px}
+.olegend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:0 0 12px}
+.olegend i{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.olegend i.d{border-top:2px dashed var(--amber)}
+.scn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sc{appearance:none;text-align:left;font:inherit;color:inherit;background:var(--card);border:2px solid transparent;border-radius:16px;padding:12px 13px;cursor:pointer;min-width:0}
+.sc[aria-pressed="true"]{border-color:var(--c)}
+.sc .nm{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--c)}
+.sc .nm span{font-weight:600;color:var(--ink2);font-size:12px}
+.sc .big2{font-size:21px;font-weight:600;letter-spacing:-.015em;margin-top:6px}
+.sc .lb{font-size:11.5px;color:var(--ink2);margin-top:1px}
+.sc .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:10px}
+.sc .kv b{display:block;font-size:13.5px;font-weight:600}
+.sc .kv span{display:block;font-size:11px;color:var(--ink2)}
+.sc .pnl{grid-column:1/-1}
+.whatif{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:12px}
+.whatif .k{font-size:12.5px;color:var(--ink2)}
+.whatif .px{font-size:26px;font-weight:600;letter-spacing:-.02em;margin:2px 0 8px}
+.whatif .px small{font-size:13px;font-weight:600;color:var(--ink2);margin-left:6px}
+input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:var(--blue);background:transparent}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.chips button{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12.5px inherit;font-family:inherit;border-radius:999px;padding:7px 12px;cursor:pointer}
+.wout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:12px;overflow:hidden}
+.wout div{background:var(--bg);padding:9px 12px}
+.wout .k{font-size:11.5px;color:var(--ink2)}
+.wout .v{font-size:16px;font-weight:600;margin-top:2px}
+.onote{font-size:11.5px;color:var(--ink3);margin-top:10px;line-height:1.5}
+@media (max-width:620px){
+  .scn{grid-template-columns:1fr}
+  .sc{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;align-items:start}
+  .sc .nm{grid-column:1/-1}
+  .sc .kv{margin-top:6px}
+  .sc .head2{grid-column:1}
+}
 </style>
 </head>
 <body>
@@ -114,6 +163,28 @@ footer{margin-top:22px;font-size:12px;color:var(--ink3);text-align:center;line-h
       <div class="card"><div class="k">Est. cost (FIFO)</div><div class="v num" id="c-cost">—</div><div class="s">Remaining cost of ALEO held</div></div>
       <div class="card"><div class="k">Avg cost</div><div class="v num" id="c-avg">—</div><div class="s">per ALEO</div></div>
       <div class="card wide"><div class="k">Unrealized P&amp;L</div><div class="v num" id="c-pnl">—</div><div class="s num" id="c-pnl-s"></div></div>
+    </section>
+
+    <section class="outlook" id="outlook" hidden>
+      <div class="oh"><h2>12-Month Wallet Outlook</h2><span class="pill">Speculative · Not financial advice</span></div>
+      <p class="osub" id="osub"></p>
+      <div class="ohead"><div class="t" id="o-t"></div><div class="vals num" id="o-vals"></div></div>
+      <div class="ochartbox"><svg id="ochart" role="img" aria-label="Twelve month wallet value scenarios. Touch and drag or hover to scrub by month."></svg></div>
+      <div class="olegend" id="olegend"></div>
+      <div class="scn" id="scn"></div>
+      <div class="whatif">
+        <div class="k">What if ALEO hits… (in 12 months)</div>
+        <div class="px num"><span id="w-px">$0.0000</span><small id="w-mult"></small></div>
+        <input type="range" id="wslide" min="0" max="1000" step="1" aria-label="ALEO price in 12 months">
+        <div class="chips" id="wchips"></div>
+        <div class="wout num">
+          <div><div class="k">12M wallet value</div><div class="v" id="w-val">—</div></div>
+          <div><div class="k">12M ALEO stack</div><div class="v" id="w-stack">—</div></div>
+          <div><div class="k">Projected cost</div><div class="v" id="w-cost">—</div></div>
+          <div><div class="k">Projected P&amp;L</div><div class="v" id="w-pnl">—</div></div>
+        </div>
+      </div>
+      <div class="onote" id="onote"></div>
     </section>
   </main>
 
@@ -304,10 +375,187 @@ footer{margin-top:22px;font-size:12px;color:var(--ink3);text-align:center;line-h
   function load() {
     fetch("data.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (j) { D = j; cards(); render(); })
+      .then(function (j) { D = j; cards(); render(); window.__aleoData = j; if (window.initOutlook) window.initOutlook(j); })
       .catch(function () { $("main").style.display = "none"; $("err").style.display = "block"; });
   }
   bind(); load();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg", KEYS = ["bear", "base", "bull"];
+  var $ = function (id) { return document.getElementById(id); };
+  var F = null, sel = "base", hov = null, ghost = null, G = null, asOf = 0;
+  function nf(v, d) { return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function usd(v, d) { if (d == null) d = 0; return (v < 0 ? "-$" : "$") + nf(Math.abs(v), d); }
+  function susd(v, d) { if (d == null) d = 0; return (v < 0 ? "-$" : "+$") + nf(Math.abs(v), d); }
+  function spct(v) { return (v < 0 ? "-" : "+") + nf(Math.abs(v), 1) + "%"; }
+  function px(v) { return "$" + (v < 0.1 ? v.toFixed(4) : v.toFixed(3)); }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function col(k) { return css(k === "bear" ? "--bear" : k === "bull" ? "--up" : "--blue"); }
+  function el(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  var fD = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", year: "numeric" });
+  var fM = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", year: "2-digit" });
+  function cls(v) { return v >= 0 ? "up" : "down"; }
+
+  function sim(target, apr) {
+    var s = F.start, days = F.model.days, dca = F.model.dca_usd_per_day, g = Math.pow(target / s.price, 1 / days);
+    var stack = s.stack, cost = s.cost, p = s.price, marks = {}, m, out = [s.value];
+    for (m = 1; m <= 12; m++) marks[Math.round(days * m / 12)] = m;
+    for (var d = 1; d <= days; d++) {
+      p = s.price * Math.pow(g, d); stack *= 1 + apr / 365; stack += dca / p; cost += dca;
+      if (marks[d]) out.push(stack * p);
+    }
+    return { stack: stack, value: stack * p, cost: cost, pnl: stack * p - cost, months: out };
+  }
+  function aprFor(price) {
+    var sc = F.scenarios, pts = [[sc.bear.target_price, sc.bear.apr], [sc.base.target_price, sc.base.apr], [sc.bull.target_price, sc.bull.apr]], i;
+    if (price <= pts[0][0]) return pts[0][1];
+    if (price >= pts[2][0]) return pts[2][1];
+    i = price < pts[1][0] ? 0 : 1;
+    var f = Math.log(price / pts[i][0]) / Math.log(pts[i + 1][0] / pts[i][0]);
+    return pts[i][1] + f * (pts[i + 1][1] - pts[i][1]);
+  }
+  function posOf(price) { var a = F.model.slider_min, b = F.model.slider_max; return Math.round(1000 * Math.log(price / a) / Math.log(b / a)); }
+  function priceOf(pos) { var a = F.model.slider_min, b = F.model.slider_max; return a * Math.pow(b / a, pos / 1000); }
+
+  function head(i) {
+    var sc = F.scenarios, t, s = F.start;
+    if (i == null) {
+      $("o-t").textContent = "In 12 months · " + fD.format(new Date(sc.base.path[12][0] * 1000)) + " · tap a scenario below";
+      i = 12;
+    } else {
+      t = sc.base.path[i][0];
+      $("o-t").textContent = (i === 0 ? "Today" : "In " + i + (i === 1 ? " month" : " months")) + " · " + fD.format(new Date(t * 1000));
+    }
+    var h = KEYS.map(function (k) {
+      return '<span><i class="dotc" style="background:' + col(k) + '"></i>' + sc[k].label + " " + usd(sc[k].path[i][3]) + "</span>";
+    }).join("") + '<span><i class="dotc" style="background:var(--amber)"></i>Est. cost ' + usd(sc.base.path[i][4]) + "</span>";
+    $("o-vals").innerHTML = h;
+  }
+
+  function chart() {
+    var svg = $("ochart"); while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = Math.max(svg.clientWidth || svg.parentNode.clientWidth || 320, 220), H = W < 520 ? 250 : 300;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("height", H);
+    var m = { l: 6, r: W < 520 ? 50 : 58, t: 14, b: 26 }, pw = W - m.l - m.r, ph = H - m.t - m.b, sc = F.scenarios;
+    var t0 = sc.base.path[0][0], t1 = sc.base.path[12][0], hi = 0, lo = Infinity;
+    KEYS.forEach(function (k) { sc[k].path.forEach(function (p) { hi = Math.max(hi, p[3], p[4]); lo = Math.min(lo, p[3], p[4]); }); });
+    lo = Math.max(0, lo * 0.8); hi = hi * 1.06;
+    var xOf = function (t) { return m.l + (t - t0) / (t1 - t0) * pw; }, yOf = function (v) { return m.t + ph - (v - lo) / (hi - lo) * ph; };
+    var base = m.t + ph;
+    // grid + clip
+    var defs = el("defs", {}), cp = el("clipPath", { id: "oclip" });
+    cp.appendChild(el("rect", { x: m.l, y: m.t - 4, width: pw + 2, height: ph + 8 })); defs.appendChild(cp); svg.appendChild(defs);
+    [0.25, 0.5, 0.75].forEach(function (f) { svg.appendChild(el("line", { x1: m.l, x2: m.l + pw, y1: m.t + ph * f, y2: m.t + ph * f, stroke: css("--line"), "stroke-width": 1 })); });
+    svg.appendChild(el("line", { x1: m.l, x2: m.l + pw, y1: base, y2: base, stroke: css("--line"), "stroke-width": 1 }));
+    // cost (dashed, stepped by month)
+    var cpth = "";
+    sc.base.path.forEach(function (p, i) { cpth += (i ? "L" : "M") + xOf(p[0]).toFixed(1) + "," + yOf(p[4]).toFixed(1); });
+    svg.appendChild(el("path", { d: cpth, fill: "none", stroke: css("--amber"), "stroke-width": 1.8, "stroke-dasharray": "6 5" }));
+    // ghost
+    if (ghost) {
+      var gp = ""; ghost.months.forEach(function (v, i) { gp += (i ? "L" : "M") + xOf(sc.base.path[i][0]).toFixed(1) + "," + yOf(v).toFixed(1); });
+      svg.appendChild(el("path", { d: gp, fill: "none", stroke: css("--ink2"), "stroke-width": 2, "stroke-dasharray": "2 4", "stroke-linecap": "round", "clip-path": "url(#oclip)" }));
+    }
+    // scenario lines (selected on top)
+    var order = KEYS.filter(function (k) { return k !== sel; }).concat([sel]), ends = [];
+    order.forEach(function (k) {
+      var d = ""; sc[k].path.forEach(function (p, i) { d += (i ? "L" : "M") + xOf(p[0]).toFixed(1) + "," + yOf(p[3]).toFixed(1); });
+      svg.appendChild(el("path", { d: d, fill: "none", stroke: col(k), "stroke-width": k === sel ? 3 : 2, "stroke-opacity": k === sel ? 1 : 0.6, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    });
+    KEYS.forEach(function (k) {
+      var e = sc[k].path[12], y = yOf(e[3]);
+      svg.appendChild(el("circle", { cx: xOf(e[0]), cy: y, r: 4, fill: col(k) }));
+      ends.push({ k: k, y: y, v: e[3] });
+    });
+    // end labels with simple de-overlap
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+    ends.forEach(function (e) {
+      var tx = el("text", { x: m.l + pw + 8, y: e.y + 4, fill: col(e.k), "font-size": 11.5, "font-weight": 700, "font-family": "inherit" });
+      tx.textContent = e.v >= 10000 ? "$" + nf(e.v / 1000, 1) + "k" : usd(e.v); svg.appendChild(tx);
+    });
+    // x labels
+    [[0, "Now", "start"], [0.5, "+6M", "middle"], [1, "+12M", "end"]].forEach(function (a) {
+      var tx = el("text", { x: m.l + pw * a[0], y: H - 7, "text-anchor": a[2], fill: css("--ink3"), "font-size": 11, "font-family": "inherit" });
+      tx.textContent = a[1]; svg.appendChild(tx);
+    });
+    var xh = el("line", { id: "oxh", y1: m.t, y2: base, stroke: css("--ink3"), "stroke-width": 1, visibility: "hidden" }); svg.appendChild(xh);
+    var dots = {}; KEYS.forEach(function (k) { dots[k] = el("circle", { r: 4.5, fill: col(k), stroke: css("--bg"), "stroke-width": 2, visibility: "hidden" }); svg.appendChild(dots[k]); });
+    G = { m: m, pw: pw, W: W, xOf: xOf, yOf: yOf, xh: xh, dots: dots };
+    mark(hov);
+  }
+  function mark(i) {
+    hov = i; head(i);
+    if (!G) return;
+    if (i == null) { G.xh.setAttribute("visibility", "hidden"); KEYS.forEach(function (k) { G.dots[k].setAttribute("visibility", "hidden"); }); return; }
+    var x = G.xOf(F.scenarios.base.path[i][0]);
+    G.xh.setAttribute("x1", x); G.xh.setAttribute("x2", x); G.xh.setAttribute("visibility", "visible");
+    KEYS.forEach(function (k) { var d = G.dots[k]; d.setAttribute("cx", x); d.setAttribute("cy", G.yOf(F.scenarios[k].path[i][3])); d.setAttribute("visibility", "visible"); });
+  }
+  function idxOf(e) {
+    var r = $("ochart").getBoundingClientRect(), x = (e.clientX - r.left) / r.width * G.W;
+    var f = (Math.min(Math.max(x, G.m.l), G.m.l + G.pw) - G.m.l) / G.pw;
+    return Math.round(f * 12);
+  }
+
+  function cards() {
+    var box = $("scn"); box.textContent = "";
+    KEYS.forEach(function (k) {
+      var s = F.scenarios[k], b = document.createElement("button");
+      b.type = "button"; b.className = "sc"; b.style.setProperty("--c", col(k)); b.setAttribute("aria-pressed", k === sel ? "true" : "false"); b.setAttribute("data-k", k);
+      b.innerHTML =
+        '<div class="nm">' + s.label + "<span>~" + Math.round(s.probability * 100) + "% odds</span></div>" +
+        '<div class="head2"><div class="big2 num">' + usd(s.value_12m) + '</div><div class="lb">12M wallet value</div></div>' +
+        '<div class="kv num"><div><b>' + nf(s.stack_12m, 0) + "</b><span>12M ALEO stack</span></div>" +
+        "<div><b>" + px(s.target_price) + "</b><span>Target price (" + nf(s.price_multiple, 2) + "× today)</span></div>" +
+        '<div class="pnl"><b class="' + cls(s.pnl_12m) + '">' + susd(s.pnl_12m) + " (" + spct(s.pnl_pct_12m) + ")</b><span>Projected P&amp;L vs. " + usd(s.cost_12m) + " cost</span></div></div>";
+      b.addEventListener("click", function () { sel = k; cards(); chart(); });
+      box.appendChild(b);
+    });
+  }
+
+  function slider(fromPos, interacted, exact) {
+    var price = exact || priceOf(fromPos), r = sim(price, aprFor(price));
+    $("w-px").textContent = px(price);
+    $("w-mult").textContent = nf(price / F.start.price, price / F.start.price < 10 ? 2 : 1) + "× today's " + px(F.start.price);
+    $("w-val").textContent = usd(r.value); $("w-stack").textContent = nf(r.stack, 0) + " ALEO"; $("w-cost").textContent = usd(r.cost);
+    var p = $("w-pnl"); p.textContent = susd(r.pnl) + " (" + spct(r.cost ? r.pnl / r.cost * 100 : 0) + ")"; p.className = "v " + cls(r.pnl);
+    if (interacted) { ghost = r; chart(); }
+  }
+
+  function init(j) {
+    F = j && j.forecast_12m; var sec = $("outlook");
+    if (!F) { sec.hidden = true; return; }
+    sec.hidden = false; asOf = j.as_of_ts;
+    var sl = $("wslide"), m = F.model;
+    $("osub").textContent = "Three scenario paths from today's balance, price and est. cost, with the $" + nf(m.dca_usd_per_day, 2) + "/day buy and staking compounding. Targets: " + F.source + ".";
+    $("olegend").innerHTML = KEYS.map(function (k) { return '<span><i style="border-color:' + col(k) + '"></i>' + F.scenarios[k].label + "</span>"; }).join("") +
+      '<span><i class="d"></i>Est. cost</span><span><i style="border-top:2px dotted var(--ink2)"></i>What-if</span>';
+    $("onote").textContent = m.assumptions + " Bear / Base / Bull use " + Math.round(m.apr.bear * 100) + "% / " + Math.round(m.apr.base * 100) + "% / " + Math.round(m.apr.bull * 100) +
+      "% staking APR; the what-if slider blends the APR between those scenarios by price. " + F.disclaimer;
+    var chips = $("wchips"); chips.textContent = "";
+    [["Bear", F.scenarios.bear.target_price], ["Today", F.start.price], ["Base", F.scenarios.base.target_price], ["Bull", F.scenarios.bull.target_price]].forEach(function (c) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = c[0] + " " + px(c[1]);
+      b.addEventListener("click", function () { sl.value = posOf(c[1]); slider(+sl.value, true, c[1]); }); chips.appendChild(b);
+    });
+    sl.value = posOf(F.scenarios.base.target_price);
+    sl.oninput = function () { slider(+sl.value, true); };
+    slider(+sl.value, false, F.scenarios.base.target_price); cards(); hov = null; chart();
+  }
+
+  var svg = $("ochart");
+  svg.addEventListener("pointermove", function (e) { if (F && G) mark(idxOf(e)); });
+  svg.addEventListener("pointerdown", function (e) { if (F && G) mark(idxOf(e)); });
+  ["pointerleave", "pointercancel"].forEach(function (n) { svg.addEventListener(n, function () { if (F) mark(null); }); });
+  svg.addEventListener("pointerup", function (e) { if (F && e.pointerType !== "mouse") mark(null); });
+  var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (F) chart(); }, 120); });
+  if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (F) { cards(); chart(); } }); } catch (e) {} }
+  window.initOutlook = init;
+  if (window.__aleoData) init(window.__aleoData);
 })();
 </script>
 </body>

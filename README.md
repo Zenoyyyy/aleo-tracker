@@ -8,6 +8,11 @@ For tracking & entertainment only, not financial advice.
   `python3 update_site.py` regenerates only; `python3 update_site.py --push` also commits + pushes to the git remote.
 - `history.json` is the balance + FIFO-cost history the updater extends each run. `seed_history.py` was the one-time seed.
 
+## 12-Month Wallet Outlook (speculative)
+`update_site.py` writes a `forecast_12m` block to `data.json` on every run: Bear / Base / Bull paths (13 monthly points) from the live balance,
+Coinbase price and FIFO cost, using the 1-year targets and rough probabilities in Aleo Price Lab's `projections.json`, the $5.50/day buy and
+10% / 15% / 20% staking APR. The page shows the paths, three scenario cards and a "What if ALEO hits..." slider. Not financial advice.
+
 ## Publish on GitHub Pages
 1. Create a GitHub repo, then: `git remote add origin <repo-url> && git push -u origin main`
 2. Repo Settings -> Pages -> Deploy from branch -> `main` / root. The link is `https://<user>.github.io/<repo>/`.
