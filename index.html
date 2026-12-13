@@ -178,8 +178,8 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
         <input type="range" id="wslide" min="0" max="1000" step="1" aria-label="ALEO price in 12 months">
         <div class="chips" id="wchips"></div>
         <div class="wout num">
-          <div><div class="k">12M wallet value</div><div class="v" id="w-val">—</div></div>
-          <div><div class="k">12M ALEO stack</div><div class="v" id="w-stack">—</div></div>
+          <div><div class="k">12-month wallet value</div><div class="v" id="w-val">—</div></div>
+          <div><div class="k">12-month ALEO stack</div><div class="v" id="w-stack">—</div></div>
           <div><div class="k">Projected cost</div><div class="v" id="w-cost">—</div></div>
           <div><div class="k">Projected P&amp;L</div><div class="v" id="w-pnl">—</div></div>
         </div>
@@ -479,7 +479,7 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
       tx.textContent = e.v >= 10000 ? "$" + nf(e.v / 1000, 1) + "k" : usd(e.v); svg.appendChild(tx);
     });
     // x labels
-    [[0, "Now", "start"], [0.5, "+6M", "middle"], [1, "+12M", "end"]].forEach(function (a) {
+    [[0, "Now", "start"], [0.5, "6 months", "middle"], [1, "12 months", "end"]].forEach(function (a) {
       var tx = el("text", { x: m.l + pw * a[0], y: H - 7, "text-anchor": a[2], fill: css("--ink3"), "font-size": 11, "font-family": "inherit" });
       tx.textContent = a[1]; svg.appendChild(tx);
     });
@@ -509,8 +509,8 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
       b.type = "button"; b.className = "sc"; b.style.setProperty("--c", col(k)); b.setAttribute("aria-pressed", k === sel ? "true" : "false"); b.setAttribute("data-k", k);
       b.innerHTML =
         '<div class="nm">' + s.label + "<span>~" + Math.round(s.probability * 100) + "% odds</span></div>" +
-        '<div class="head2"><div class="big2 num">' + usd(s.value_12m) + '</div><div class="lb">12M wallet value</div></div>' +
-        '<div class="kv num"><div><b>' + nf(s.stack_12m, 0) + "</b><span>12M ALEO stack</span></div>" +
+        '<div class="head2"><div class="big2 num">' + usd(s.value_12m) + '</div><div class="lb">12-month wallet value</div></div>' +
+        '<div class="kv num"><div><b>' + nf(s.stack_12m, 0) + "</b><span>12-month ALEO stack</span></div>" +
         "<div><b>" + px(s.target_price) + "</b><span>Target price (" + nf(s.price_multiple, 2) + "× today)</span></div>" +
         '<div class="pnl"><b class="' + cls(s.pnl_12m) + '">' + susd(s.pnl_12m) + " (" + spct(s.pnl_pct_12m) + ")</b><span>Projected P&amp;L vs. " + usd(s.cost_12m) + " cost</span></div></div>";
       b.addEventListener("click", function () { sel = k; cards(); chart(); });
