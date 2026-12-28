@@ -124,7 +124,7 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
 <div class="wrap">
   <header>
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M16 46 32 14l16 32h-7l-9-19-9 19z" fill="#fff"/></svg></div>
-    <div><h1>ALEO Wallet Tracker</h1><div class="sub">Staked ALEO · value in USD</div></div>
+    <div><h1>ALEO Wallet Tracker</h1><div class="sub">Native ALEO staking · value in USD</div></div>
   </header>
 
   <main id="main" aria-live="polite">
@@ -158,7 +158,8 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
 
     <section class="cards">
       <div class="card"><div class="k">Balance</div><div class="v num" id="c-bal">—</div><div class="s num" id="c-bal-s"></div></div>
-      <div class="card"><div class="k">Live APR</div><div class="v num" id="c-apr">—</div><div class="s">Staking APR · changes often</div></div>
+      <div class="card"><div class="k">Native staking APR</div><div class="v num" id="c-apr">—</div><div class="s" id="c-apr-s">Realized from bonded growth</div></div>
+      <div class="card wide"><div class="k">Native staking</div><div class="v num" id="c-stake">—</div><div class="s num" id="c-stake-s"></div></div>
       <div class="card wide"><div class="k">Distance to goals</div><div id="goals"></div></div>
       <div class="card"><div class="k">Est. cost (FIFO)</div><div class="v num" id="c-cost">—</div><div class="s">Remaining cost of ALEO held</div></div>
       <div class="card"><div class="k">Avg cost</div><div class="v num" id="c-avg">—</div><div class="s">per ALEO</div></div>
@@ -329,7 +330,18 @@ input[type=range]#wslide{width:100%;margin:6px 0 4px;height:34px;accent-color:va
   function cards() {
     $("c-bal").innerHTML = ""; $("c-bal").appendChild(document.createTextNode(nf(D.balance, 2) + " ")); var u = document.createElement("span"); u.style.cssText = "font-size:14px;font-weight:600;color:var(--ink2)"; u.textContent = "ALEO"; $("c-bal").appendChild(u);
     $("c-bal-s").textContent = "≈ " + usd(D.value) + " at " + price(D.price);
-    $("c-apr").textContent = D.apr == null ? "—" : nf(D.apr, 2) + "%";
+    $("c-apr").textContent = D.apr == null ? "pending" : nf(D.apr, 2) + "%";
+    if ($("c-apr-s")) $("c-apr-s").textContent = D.apr_label || "Realized from bonded growth";
+    var st = D.staking || {};
+    if ($("c-stake")) {
+      $("c-stake").textContent = st.bonded == null ? "—" : nf(st.bonded, 2) + " ALEO staked";
+      var bits = [];
+      if (st.liquid != null) bits.push(nf(st.liquid, 2) + " liquid");
+      if (st.unbonding) bits.push(nf(st.unbonding, 2) + " unbonding");
+      if (st.validator_short) bits.push("validator " + st.validator_short + (st.commission_pct == null ? "" : " · " + nf(st.commission_pct, 0) + "% commission"));
+      else if (st.bonded === 0) bits.push("not bonded yet");
+      $("c-stake-s").textContent = bits.join(" · ");
+    }
     $("c-cost").textContent = usd(D.cost_fifo);
     $("c-avg").textContent = D.avg_cost == null ? "—" : "$" + D.avg_cost.toFixed(4);
     var p = $("c-pnl");

@@ -4,7 +4,9 @@ A static, mobile-friendly Wallet Value chart (pure HTML/CSS/JS, no build step) f
 For tracking & entertainment only, not financial advice.
 
 - `index.html` loads `data.json` and draws the chart (1W / 1M / 3M / ALL, dashed Est. cost (FIFO) line, touch + mouse scrubbing).
-- `update_site.py` refreshes `data.json` from live Coinbase candles, the on-chain ZKWorkPool stake and the BetaStaking APR.
+- `update_site.py` refreshes `data.json` from live Coinbase candles and the on-chain native staking position
+  (`credits.aleo`: public liquid `account` + `bonded` + `unbonding`). The native staking APR is realized from bonded growth
+  once there are 2+ bonded readings at least 6 hours apart; before that it shows "pending".
   `python3 update_site.py` regenerates only; `python3 update_site.py --push` also commits + pushes to the git remote.
 - `history.json` is the balance + FIFO-cost history the updater extends each run. `seed_history.py` was the one-time seed.
 

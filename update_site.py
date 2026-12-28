@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """ALEO Wallet Tracker - nightly updater.
 
-Fetches fresh Coinbase ALEO-USD candles, the live on-chain ZKWorkPool stake and the
-BetaStaking APR, then regenerates data.json (what index.html loads). With --push it
+Fetches fresh Coinbase ALEO-USD candles and the live on-chain NATIVE Aleo staking
+position (credits.aleo: public liquid account + bonded + unbonding), then regenerates
+data.json (what index.html loads). Since Dec 28, 2026 the user stakes natively
+(credits.aleo bond_public) instead of through the ZKWorkPool liquid-staking pool. With --push it
 commits and pushes data.json (+ history.json) to the configured git remote so GitHub
 Pages republishes the page.
 
@@ -47,9 +49,8 @@ TRACKER_CFG = Path("/workspace/paper-trader/paper_trader/cityc.py")
 
 COINBASE = "https://api.exchange.coinbase.com"
 PRODUCT = "ALEO-USD"
-RPCS = ["https://api.explorer.provable.com/v1/mainnet", "https://betastaking.com/endpoint/mainnet"]
-PROGRAM = "zkwork_staking.aleo"
-BETASTAKING_OVERVIEW = "https://betastaking.com/zk/api/overview"
+RPCS = ["https://api.explorer.provable.com/v1/mainnet"]
+PROGRAM = "credits.aleo"  # native Aleo staking: account / bonded / unbonding / committee mappings
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) aleo-wallet-tracker/1.0", "Accept": "application/json"}
 
 ADDR_RE = re.compile(r"aleo1[0-9a-z]{20,}")
@@ -63,7 +64,9 @@ FORECAST_FALLBACK = {                       # Aleo Price Lab 1-year scenarios (r
     "bull": {"target": 0.1900, "prob": 0.25, "lo": 0.100, "hi": 0.280},
 }
 SLIDER_MIN, SLIDER_MAX = 0.005, 0.25
-DEPOSIT_THRESHOLD_ALEO = 1.0  # zkALEO only changes on deposits/withdrawals; rewards move the rate instead
+DEPOSIT_THRESHOLD_ALEO = 1.0  # ALEO; smaller moves are treated as noise / fees
+REWARD_ALLOWANCE_PER_DAY = 0.01  # bonded growth above 1%/day of the bonded amount is treated as newly bonded coins, not rewards
+APR_MIN_SPAN_S = 6 * 3600        # realized native APR needs bonded readings at least this far apart
 
 
 # ----------------------------------------------------------------------------- http
@@ -122,16 +125,31 @@ def wallet_address() -> str | None:
     return None
 
 
-def mapping(name: str, key: str) -> str:
+def mapping(name: str, key: str):
+    """Raw mapping value (e.g. '"123u64"' or a struct string), or None when the key is not set."""
     err: Exception | None = None
     for base in RPCS:
         try:
-            v = get_json(f"{base}/program/{PROGRAM}/mapping/{name}/{key}", timeout=20, tries=2)
-            if v:
-                return v if isinstance(v, str) else json.dumps(v)
+            req = urllib.request.Request(f"{base}/program/{PROGRAM}/mapping/{name}/{key}", headers=UA)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                body = r.read().decode().strip()
+            if body in ("", "null"):
+                return None
+            try:
+                return json.loads(body)
+            except ValueError:
+                return body
         except Exception as e:  # noqa: BLE001
             err = e
     raise RuntimeError(f"mapping {name} unavailable: {err}")
+
+
+def micro(v) -> int:
+    if v is None:
+        return 0
+    if isinstance(v, (int, float)):
+        return int(v)
+    return int("".join(ch for ch in str(v).split("u")[0] if ch.isdigit()) or 0)
 
 
 def struct_ints(s: str) -> dict[str, int]:
@@ -144,28 +162,82 @@ def struct_ints(s: str) -> dict[str, int]:
     return out
 
 
+def parse_struct(v) -> dict:
+    if v is None:
+        return {}
+    if isinstance(v, dict):
+        return v
+    out: dict = {}
+    for part in str(v).strip('{} \n"').split(","):
+        if ":" in part:
+            k, val = part.split(":", 1)
+            out[k.strip()] = val.strip()
+    return out
+
+
+def short_addr(a: str | None) -> str | None:
+    """Shortened PUBLIC validator address (e.g. aleo18xwgk\u2026h3jug). Never used for the user's wallet."""
+    if not a:
+        return None
+    a = str(a).strip().strip('"')
+    return a[:10] + "\u2026" + a[-6:] if len(a) > 20 else a
+
+
 def read_onchain() -> dict:
-    """Live ZKWorkPool position: zkALEO balance x on-chain rate (reserve/supply)."""
+    """Live NATIVE position: total = public liquid (account) + bonded + unbonding, in ALEO."""
     addr = wallet_address()
     if not addr:
         raise RuntimeError("wallet address not configured (set ALEO_WALLET_ADDRESS)")
-    zk = int(mapping("account", addr).replace('"', "").split("u")[0]) / 1e6
-    st = struct_ints(mapping("state", "true"))
-    if not st.get("total_supply"):
-        raise RuntimeError("pool state missing total_supply")
-    rate = st["total_reserve"] / st["total_supply"]
-    return {"zk": zk, "rate": rate, "aleo": zk * rate}
+    liquid = micro(mapping("account", addr)) / 1e6
+    b = parse_struct(mapping("bonded", addr))
+    bonded = micro(b.get("microcredits")) / 1e6 if b else 0.0
+    validator = str(b.get("validator")).strip().strip('"') if b and b.get("validator") else None
+    u = parse_struct(mapping("unbonding", addr))
+    unbonding = micro(u.get("microcredits")) / 1e6 if u else 0.0
+    commission, is_open = None, None
+    if validator:
+        try:
+            cm = parse_struct(mapping("committee", validator))
+            if cm:
+                commission = micro(cm.get("commission")) if cm.get("commission") is not None else None
+                is_open = str(cm.get("is_open")).lower() == "true" if cm.get("is_open") is not None else None
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! committee read failed: {e}", file=sys.stderr)
+    return {
+        "liquid": liquid, "bonded": bonded, "unbonding": unbonding,
+        "aleo": liquid + bonded + unbonding,
+        "validator": validator, "commission": commission, "is_open": is_open,
+    }
 
 
-def read_apr() -> float | None:
-    """Live ZKWorkPool APR % = last_reward_increment / last_staked_amount x 365."""
-    try:
-        d = get_json(BETASTAKING_OVERVIEW)["data"]
-        inc, staked = int(d["last_reward_increment"]), int(d["last_staked_amount"])
-        return round(inc / staked * 365 * 100, 2) if staked and inc else None
-    except Exception as e:  # noqa: BLE001
-        print(f"  ! APR fetch failed: {e}", file=sys.stderr)
-        return None
+def realized_native_apr(hist: dict) -> tuple[float | None, str]:
+    """Realized native-staking APR (%) from bonded growth between stored bonded readings.
+
+    Uses readings with bonded > 0 on the same validator. Growth attributed to newly bonded coins (a jump larger
+    than REWARD_ALLOWANCE_PER_DAY) is not counted as rewards. Needs >= 2 usable readings spanning >= APR_MIN_SPAN_S."""
+    reads = [r for r in hist.get("native_readings", []) if r.get("bonded", 0) > 0]
+    if len(reads) < 2:
+        return None, "pending"
+    val = reads[-1].get("validator")
+    same = []
+    for r in reversed(reads):
+        if r.get("validator") != val:
+            break
+        same.append(r)
+    same.reverse()
+    if len(same) < 2 or same[-1]["ts"] - same[0]["ts"] < APR_MIN_SPAN_S:
+        return None, "pending"
+    rewards = 0.0
+    for a, b in zip(same, same[1:]):
+        d = b["bonded"] - a["bonded"]
+        days = max(b["ts"] - a["ts"], 1) / 86400
+        if 0 < d <= a["bonded"] * REWARD_ALLOWANCE_PER_DAY * days + 1.0:
+            rewards += d
+    span_days = (same[-1]["ts"] - same[0]["ts"]) / 86400
+    base = same[0]["bonded"]
+    if not base or span_days <= 0:
+        return None, "pending"
+    return round(rewards / base / span_days * 365 * 100, 2), "realized"
 
 
 # --------------------------------------------------------------------- stack log
@@ -222,29 +294,56 @@ def cost_at(cost: list[list[float]], ts: int) -> float:
 
 
 def apply_live_reading(hist: dict, now_ts: int, live: dict, price: float) -> str:
-    """Append the new on-chain reading; a zkALEO increase is a deposit priced at the current Coinbase price."""
+    """Append the new on-chain native reading and update the FIFO cost only for real deposits/withdrawals.
+
+    Native staking: rewards show up as bonded growth; moving coins between liquid, bonded and unbonding does not
+    change the total. A deposit is a rise in the total that is not explained by staking rewards. The one-time switch
+    from the ZKWorkPool reading to the native reading (the pool claim paid out; previously held liquid ALEO now
+    counted) is never a deposit."""
     bal, cost = hist["bal"], hist["cost"]
     total = live["aleo"]
-    dz_aleo = (live["zk"] - hist.get("last_zk", live["zk"])) * live["rate"]
-    d = 0.0
-    note = "no deposit"
+    prev_total = bal[-1][1] if bal else total
     last_cost = cost[-1][1] if cost else 0.0
-    if dz_aleo >= DEPOSIT_THRESHOLD_ALEO:
-        d = dz_aleo
-        cost.append([now_ts, round(last_cost + d * price, 2)])
-        note = f"deposit +{d:,.2f} ALEO at {price:.6f} USD (+{d * price:,.2f} USD cost)"
-    elif dz_aleo <= -DEPOSIT_THRESHOLD_ALEO:
-        prev_total = bal[-1][1] if bal else total
-        avg = last_cost / prev_total if prev_total else 0.0
-        cost.append([now_ts, round(max(last_cost + dz_aleo * avg, 0.0), 2)])  # dz_aleo is negative
-        note = f"withdrawal {dz_aleo:,.2f} ALEO removed at avg cost (approximation)"
+    d = 0.0
+    nat = hist.get("native")
+    if not nat:
+        note = (f"switched to native staking read: total {total:,.2f} ALEO (liquid {live['liquid']:,.2f}, bonded "
+                f"{live['bonded']:,.2f}, unbonding {live['unbonding']:,.2f}); change vs last pool reading "
+                f"{total - prev_total:+,.2f} ALEO is not a deposit (ZKWorkPool claim / previously held liquid); cost unchanged")
+    else:
+        dt_days = max(now_ts - int(nat.get("ts", now_ts)), 1) / 86400
+        d_total = total - float(nat.get("total", prev_total))
+        d_bonded = live["bonded"] - float(nat.get("bonded", 0.0))
+        prev_bonded = float(nat.get("bonded", 0.0))
+        rewards = d_bonded if 0 < d_bonded <= prev_bonded * REWARD_ALLOWANCE_PER_DAY * dt_days + 1.0 else 0.0
+        ext = d_total - rewards
+        if ext >= DEPOSIT_THRESHOLD_ALEO:
+            d = ext
+            cost.append([now_ts, round(last_cost + d * price, 2)])
+            note = f"deposit +{d:,.2f} ALEO at {price:.6f} USD (+{d * price:,.2f} USD cost)"
+        elif ext <= -DEPOSIT_THRESHOLD_ALEO:
+            avg = last_cost / prev_total if prev_total else 0.0
+            cost.append([now_ts, round(max(last_cost + ext * avg, 0.0), 2)])
+            note = f"withdrawal {ext:,.2f} ALEO removed at avg cost (approximation)"
+        else:
+            note = f"no deposit (total {d_total:+,.2f} ALEO, staking rewards ~{rewards:,.2f})"
     entry = [now_ts, round(total, 2), round(d, 2)]
     if bal and now_ts - bal[-1][0] < 1800 and bal[-1][2] == 0 and d == 0:
         bal[-1] = entry  # re-run within 30 minutes: replace instead of piling up points
     else:
         bal.append(entry)
-    hist["last_zk"] = round(live["zk"], 6)
-    hist["last_rate"] = round(live["rate"], 6)
+    hist["native"] = {"ts": now_ts, "liquid": round(live["liquid"], 6), "bonded": round(live["bonded"], 6),
+                      "unbonding": round(live["unbonding"], 6), "total": round(total, 6),
+                      "validator": short_addr(live.get("validator")), "commission": live.get("commission")}
+    reads = hist.setdefault("native_readings", [])
+    rec = {"ts": now_ts, "bonded": round(live["bonded"], 6), "liquid": round(live["liquid"], 6),
+           "validator": short_addr(live.get("validator"))}
+    if reads and now_ts - reads[-1]["ts"] < 1800:
+        reads[-1] = rec
+    else:
+        reads.append(rec)
+    hist.pop("last_zk", None)
+    hist.pop("last_rate", None)
     return note
 
 
@@ -281,7 +380,8 @@ def label_ct(ts: int) -> str:
     return d.strftime("%b %-d, %Y, %-I:%M %p") + " CT"
 
 
-def build_data(candles: dict, hist: dict, now_ts: int, price: float, apr: float | None, balance_source: str) -> dict:
+def build_data(candles: dict, hist: dict, now_ts: int, price: float, apr: float | None, balance_source: str,
+               live: dict | None = None, apr_status: str = "pending") -> dict:
     total = hist["bal"][-1][1]
     cost = hist["cost"][-1][1]
     value = total * price
@@ -297,7 +397,10 @@ def build_data(candles: dict, hist: dict, now_ts: int, price: float, apr: float 
         "balance_source": balance_source,
         "value": round(value, 2),
         "apr": apr,
-        "apr_label": "ZKWorkPool staking APR (variable)",
+        "apr_status": apr_status,
+        "apr_label": ("Native staking APR (realized from bonded growth)" if apr is not None
+                      else "Native staking APR: pending (needs 2+ bonded readings)"),
+        "staking": staking_block(hist, live),
         "cost_fifo": round(cost, 2),
         "avg_cost": round(cost / total, 6) if total else None,
         "pnl": round(pnl, 2),
@@ -305,6 +408,30 @@ def build_data(candles: dict, hist: dict, now_ts: int, price: float, apr: float 
         "goals": GOALS,
         "series": make_series(candles, hist, now_ts, price),
         "forecast_12m": build_forecast(price, total, cost, now_ts),
+    }
+
+
+def staking_block(hist: dict, live: dict | None) -> dict:
+    """Native staking breakdown for the page. The validator address is public and shown shortened."""
+    if live:
+        src = {"liquid": live["liquid"], "bonded": live["bonded"], "unbonding": live["unbonding"],
+               "validator": short_addr(live.get("validator")), "commission": live.get("commission"),
+               "is_open": live.get("is_open"), "source": "on-chain"}
+    else:
+        n = hist.get("native") or {}
+        src = {"liquid": n.get("liquid"), "bonded": n.get("bonded"), "unbonding": n.get("unbonding"),
+               "validator": n.get("validator"), "commission": n.get("commission"), "is_open": None,
+               "source": "last on-chain read"}
+    return {
+        "mode": "native",
+        "program": "credits.aleo",
+        "liquid": round(src["liquid"], 6) if src["liquid"] is not None else None,
+        "bonded": round(src["bonded"], 6) if src["bonded"] is not None else None,
+        "unbonding": round(src["unbonding"], 6) if src["unbonding"] is not None else None,
+        "validator_short": src["validator"],
+        "commission_pct": src["commission"],
+        "validator_open": src["is_open"],
+        "source": src["source"],
     }
 
 
@@ -455,9 +582,12 @@ def main() -> int:
     candles = fetch_all_candles(now_ts, hist["bal"][0][0])
     print("  candles: " + ", ".join(f"{k}={len(v)}" for k, v in candles.items()))
 
+    live = None
     try:
         live = read_onchain()
-        print(f"  on-chain: {live['zk']:,.6f} zkALEO x {live['rate']:.6f} = {live['aleo']:,.2f} ALEO")
+        print(f"  on-chain native: liquid {live['liquid']:,.6f} + bonded {live['bonded']:,.6f} + unbonding "
+              f"{live['unbonding']:,.6f} = {live['aleo']:,.6f} ALEO; validator {short_addr(live.get('validator'))} "
+              f"commission {live.get('commission')}%")
         prev_total = hist["bal"][-1][1]
         if prev_total and not (0.5 * prev_total < live["aleo"] < 2.0 * prev_total):
             raise RuntimeError(f"on-chain total {live['aleo']:,.0f} is wildly different from last {prev_total:,.0f}")
@@ -468,12 +598,10 @@ def main() -> int:
         print("  " + apply_stack_log_fallback(hist))
         source = "stack-log"
 
-    apr = read_apr()
-    if apr is None and DATA_JSON.is_file():
-        apr = json.loads(DATA_JSON.read_text()).get("apr")  # keep the previous value if the API is down
-    print(f"  APR: {apr}%")
+    apr, apr_status = realized_native_apr(hist)
+    print(f"  native staking APR: {apr if apr is not None else 'pending'}")
 
-    data = build_data(candles, hist, now_ts, price, apr, source)
+    data = build_data(candles, hist, now_ts, price, apr, source, live, apr_status)
     write_json_atomic(HISTORY_JSON, hist)
     write_json_atomic(DATA_JSON, data)
     assert_no_address(DATA_JSON, HISTORY_JSON, INDEX_HTML, Path(__file__))
